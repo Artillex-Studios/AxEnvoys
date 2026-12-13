@@ -66,7 +66,7 @@ public class SpawnedCrate {
                 nearby = location.getWorld().getNearbyEntities(location, Bukkit.getServer().getSimulationDistance() * 16, Bukkit.getServer().getSimulationDistance() * 16, Bukkit.getServer().getSimulationDistance() * 16).stream().filter(entity -> entity.getType() == EntityType.PLAYER).toList();
             }
 
-            if (!handle.getConfig().FALLING_BLOCK_ENABLED || nearby == null) {
+            if (!handle.getConfig().FALLING_BLOCK_ENABLED || nearby == null || nearby.isEmpty()) {
                 land(location);
                 return;
             }
