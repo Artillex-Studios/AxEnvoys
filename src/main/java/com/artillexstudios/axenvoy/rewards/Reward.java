@@ -45,7 +45,7 @@ public record Reward(double chance, List<String> commands, List<String> messages
         }
 
         for (Map<Object, Object> item : this.items) {
-            player.getInventory().addItem(ItemBuilder.create(item).get());
+            player.getInventory().addItem(ItemBuilder.create(item).get()).values().forEach(left -> player.getWorld().dropItem(player.getLocation(), left));
         }
 
         for (String sound : sounds) {

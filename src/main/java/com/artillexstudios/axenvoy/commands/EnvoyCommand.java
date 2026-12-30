@@ -36,7 +36,7 @@ public class EnvoyCommand {
         }
 
         ItemStack item = envoy.getFlare(amount);
-        receiver.getInventory().addItem(item);
+        receiver.getInventory().addItem(item).values().forEach(left -> receiver.getWorld().dropItem(receiver.getLocation(), left));
     }
 
     @Subcommand("start")
