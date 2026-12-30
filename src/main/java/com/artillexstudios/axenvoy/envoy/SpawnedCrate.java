@@ -11,6 +11,7 @@ import com.artillexstudios.axapi.scheduler.Scheduler;
 import com.artillexstudios.axenvoy.AxEnvoyPlugin;
 import com.artillexstudios.axenvoy.config.impl.Config;
 import com.artillexstudios.axenvoy.event.EnvoyCrateCollectEvent;
+import com.artillexstudios.axenvoy.event.EnvoyEndEvent;
 import com.artillexstudios.axenvoy.integrations.blocks.BlockIntegration;
 import com.artillexstudios.axenvoy.rewards.Reward;
 import com.artillexstudios.axenvoy.user.User;
@@ -241,6 +242,11 @@ public class SpawnedCrate {
 
                 for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
                     Utils.sendMessage(onlinePlayer, envoy.getConfig().PREFIX, envoy.getConfig().ENDED);
+                }
+
+                // Without "remove" the caller is Envoy#stop, which calls the event itself
+                if (remove) {
+                    Bukkit.getPluginManager().callEvent(new EnvoyEndEvent(envoy));
                 }
             }
         }

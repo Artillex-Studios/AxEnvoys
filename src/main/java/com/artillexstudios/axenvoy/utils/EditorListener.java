@@ -29,7 +29,7 @@ public class EditorListener implements Listener {
             editor.getConfig().getConfig().set("pre-defined-spawns.locations", locations);
 
             User.USER_MAP.forEach(((uuid, user1) -> {
-                if (user1.getEditor().equals(editor)) {
+                if (editor.equals(user1.getEditor())) {
                     user1.getPlayer().sendBlockChange(event.getBlock().getLocation(), Material.AIR.createBlockData());
                 }
             }));

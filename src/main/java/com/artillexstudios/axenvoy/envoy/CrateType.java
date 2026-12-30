@@ -11,7 +11,6 @@ import java.awt.Color;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -78,12 +77,9 @@ public class CrateType {
 
     public void remove() {
         Envoys.getTypes().forEach((name, envoy) -> {
-            Iterator<SpawnedCrate> crateIterator = envoy.getSpawnedCrates().iterator();
-            while (crateIterator.hasNext()) {
-                SpawnedCrate next = crateIterator.next();
-                if (next.getHandle().equals(this)) {
-                    crateIterator.remove();
-                    next.claim(null, envoy, false);
+            for (SpawnedCrate crate : List.copyOf(envoy.getSpawnedCrates())) {
+                if (crate.getHandle().equals(this)) {
+                    crate.claim(null, envoy);
                 }
             }
         });
