@@ -50,6 +50,7 @@ public class SpawnedCrate {
     private Hologram hologram;
     private int tick = 0;
     private int health;
+    private boolean claimed = false;
 
     public SpawnedCrate(@NotNull Envoy parent, @NotNull CrateType handle, @NotNull Location location) {
         this.health = handle.getConfig().REQUIRED_INTERACTION_AMOUNT;
@@ -59,6 +60,7 @@ public class SpawnedCrate {
         this.parent.getSpawnedCrates().add(this);
 
         Scheduler.get().runAt(location, task -> {
+            if (claimed) return;
             List<Entity> nearby = null;
 
             boolean chunkLoaded = location.getWorld().isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4);
@@ -98,6 +100,7 @@ public class SpawnedCrate {
     }
 
     public void land(@NotNull Location location) {
+        if (claimed) return;
         if (Config.DONT_REPLACE_BLOCKS) {
             while (!location.getBlock().getType().equals(Material.AIR) && !location.getBlock().getType().equals(Material.VOID_AIR) && !location.getBlock().getType().equals(Material.CAVE_AIR)) {
                 if (location.getY() >= location.getWorld().getMaxHeight()) break;
@@ -170,9 +173,17 @@ public class SpawnedCrate {
 
 
     public void claim(@Nullable Player player, Envoy envoy, boolean remove) {
+        if (claimed) return;
+        claimed = true;
+
         if (fallingBlock != null) {
             fallingBlock.remove();
             fallingBlock = null;
+        }
+
+        if (vex != null) {
+            vex.remove();
+            vex = null;
         }
 
         Reward finalReward = null;

@@ -20,11 +20,16 @@ public class FallingBlockChecker {
                 SpawnedCrate next = crateIterator.next();
                 Entity fallingBlock = next.getFallingBlock();
                 Entity vex = next.getVex();
-                if (fallingBlock == null || vex == null) continue;
+                if (fallingBlock == null || vex == null) {
+                    // Claimed while it fell
+                    crateIterator.remove();
+                    continue;
+                }
                 Location finishLocation = next.getFinishLocation();
                 Location currentLocation = vex.getLocation();
 
-                if (next.getVex() != null && (finishLocation.getWorld().equals(currentLocation.getWorld()) && finishLocation.getBlockX() == currentLocation.getBlockX() && finishLocation.getBlockY() == currentLocation.getBlockY() && finishLocation.getBlockZ() == currentLocation.getBlockZ())) {
+                // Without its carrier, unloaded or killed, it would never arrive
+                if (!vex.isValid() || (finishLocation.getWorld().equals(currentLocation.getWorld()) && finishLocation.getBlockX() == currentLocation.getBlockX() && finishLocation.getBlockY() == currentLocation.getBlockY() && finishLocation.getBlockZ() == currentLocation.getBlockZ())) {
                     crateIterator.remove();
                     next.setFallingBlock(null);
                     next.setVex(null);
