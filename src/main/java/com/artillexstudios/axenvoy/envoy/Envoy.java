@@ -282,6 +282,7 @@ public class Envoy {
         for (String warn : config.ALERT_TIMES) {
             Calendar calendar = Calendar.getInstance();
             setCalendar(calendar, getNext(), warn);
+            if (calendar.before(Calendar.getInstance())) continue;
             calendars.add(calendar);
         }
 
@@ -405,6 +406,12 @@ public class Envoy {
                             }
                         }
                     }
+                }
+
+                if (spawnedCrates.isEmpty()) {
+                    LOGGER.warn("The envoy {} found no place for a crate!", name);
+                    active = false;
+                    return false;
                 }
 
                 if (player == null) {
