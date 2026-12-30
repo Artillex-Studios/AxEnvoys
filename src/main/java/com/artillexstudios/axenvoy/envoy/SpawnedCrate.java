@@ -34,12 +34,15 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 public class SpawnedCrate {
+    private static final Logger LOGGER = LoggerFactory.getLogger(SpawnedCrate.class);
     public static final NamespacedKey FIREWORK_KEY = new NamespacedKey(AxEnvoyPlugin.getInstance(), "axenvoy_firework");
     public static final NamespacedKey FALLING_BLOCK_KEY = new NamespacedKey(AxEnvoyPlugin.getInstance(), "axenvoy_falling_block");
     private final Envoy parent;
@@ -164,7 +167,14 @@ public class SpawnedCrate {
         if (user.canCollect(envoy, this.getHandle())) {
             health--;
             if (health == 0) {
-                claim(user.getPlayer(), envoy);
+                try {
+                    claim(user.getPlayer(), envoy);
+                } catch (RuntimeException exception) {
+                    // A reward that fails (a sound or an item that does not exist) must not leave a crate behind that nobody can collect
+                    LOGGER.error("A reward of the crate {} failed!", getHandle().getName(), exception);
+                    claimed = false;
+                    claim(null, envoy);
+                }
             }
         } else {
             Utils.sendMessage(user.getPlayer(), envoy.getConfig().PREFIX, envoy.getConfig().COOLDOWN.replace("%player%", user.getPlayer().getName()).replace("%player_name%", user.getPlayer().getName()).replace("%crate%", getHandle().getConfig().DISPLAY_NAME).replace("%cooldown%", String.valueOf((user.getCollectCooldown(envoy, getHandle()) - System.currentTimeMillis()) / 1000)));
