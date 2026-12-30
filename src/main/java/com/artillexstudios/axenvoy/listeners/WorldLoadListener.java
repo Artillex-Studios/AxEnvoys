@@ -12,7 +12,7 @@ public class WorldLoadListener implements Listener {
 
     @EventHandler
     public void onWorldLoad(WorldLoadEvent event) {
-        Envoys.reload();
+        Envoys.getTypes().values().forEach(Envoy::findCenter);
     }
 
     @EventHandler
@@ -20,6 +20,7 @@ public class WorldLoadListener implements Listener {
         for (Envoy envoy : Envoys.getTypes().values()) {
             if (!envoy.isActive()) continue;
 
+            if (envoy.getCenter() == null) continue;
             World world = envoy.getCenter().getWorld();
             if (world == null) continue;
             if (event.getWorld().equals(world)) {

@@ -83,7 +83,7 @@ public class CrateConfig extends AbstractConfig {
         this.fileName = fileName;
     }
 
-    public void reload() {
-        this.reload(FileUtils.PLUGIN_DIRECTORY.resolve(fileName), CrateConfig.class, this, null);
+    public boolean reload() {
+        return this.reload(FileUtils.PLUGIN_DIRECTORY.resolve(fileName), CrateConfig.class, this, null);
     }
 }
