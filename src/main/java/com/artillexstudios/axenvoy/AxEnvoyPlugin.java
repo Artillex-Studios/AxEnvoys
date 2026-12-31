@@ -150,7 +150,6 @@ public final class AxEnvoyPlugin extends AxPlugin {
         new Metrics(this, 19146);
         new AxMetrics(this, 13).start();
 
-        // On the server's own timer: a thread beside it changed the same lists, and died for good with the first error
         Scheduler.get().runTimer(timer -> {
             MutableBoolean failedToStart = new MutableBoolean(false);
             Envoys.getTypes().forEach((string, envoy) -> {
