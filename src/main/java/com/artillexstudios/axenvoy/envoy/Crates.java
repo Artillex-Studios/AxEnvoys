@@ -5,16 +5,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
-import java.util.List;
+import java.util.Collections;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class Crates {
     private static final Logger LOGGER = LoggerFactory.getLogger(Crates.class);
-    private static final HashMap<String, CrateType> TYPES = new HashMap<>();
+    private static final Map<String, CrateType> TYPES = new ConcurrentHashMap<>();
     private static final File CRATE_TYPES_FOLDER = FileUtils.PLUGIN_DIRECTORY.resolve("crates/").toFile();
 
     public static void reload() {
@@ -25,40 +24,26 @@ public final class Crates {
         Collection<File> files = org.apache.commons.io.FileUtils.listFiles(CRATE_TYPES_FOLDER, new String[]{"yaml", "yml"}, true);
 
         for (File file : files) {
-            CrateType crateType = TYPES.get(file.getName()
-                    .replace(".yml", "")
-                    .replace(".yaml", ""));
+            try {
+                CrateType loaded = valueOf(file.getName().replace(".yml", "").replace(".yaml", ""));
+                CrateType crateType = loaded == null ? new CrateType(file) : loaded;
 
-            if (crateType == null) {
-                new CrateType(file);
-            } else {
-                crateType.reload();
+                if (crateType.reload() && loaded == null) {
+                    register(crateType);
+                }
+            } catch (Exception exception) {
+                LOGGER.error("Could not load the crate {}!", file, exception);
             }
         }
 
-        ArrayList<CrateType> removedTypes = new ArrayList<>();
-        TYPES.entrySet().removeIf((entry) -> {
-            boolean contains = files.contains(entry.getValue().getFile());
-
-            if (!contains) {
-                removedTypes.add(entry.getValue());
+        TYPES.values().removeIf(crateType -> {
+            if (files.contains(crateType.getFile())) {
+                return false;
             }
 
-            return !contains;
+            crateType.remove();
+            return true;
         });
-
-        List<CrateType> crateTypes = new ArrayList<>(Crates.getTypes().values());
-        int chestSize = crateTypes.size();
-
-        for (int i = 0; i < chestSize; i++) {
-            CrateType crateType = crateTypes.get(i);
-
-            if (removedTypes.contains(crateType)) {
-                crateType.remove();
-            } else {
-                crateType.reload();
-            }
-        }
     }
 
     public static CrateType valueOf(String name) {
@@ -75,6 +60,6 @@ public final class Crates {
     }
 
     public static Map<String, CrateType> getTypes() {
-        return Map.copyOf(TYPES);
+        return Collections.unmodifiableMap(TYPES);
     }
 }

@@ -37,12 +37,15 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -56,24 +59,24 @@ public class AbstractConfig {
         return this.config;
     }
 
-    protected void reload(final Path path, Class<? extends AbstractConfig> clazz, AbstractConfig instance, AbstractConfig parent) {
-        this.config = new Config(path.toFile(), InputStream.nullInputStream(), GeneralSettings.builder().build(), LoaderSettings.builder().setDetailedErrors(true).build(), DumperSettings.builder().setEndMarker(false).setStartMarker(false).setFlowStyle(FlowStyle.BLOCK).build(), UpdaterSettings.builder().setAutoSave(true).build());
-        this.parent = parent;
-
+    /**
+     * @return false if the file could not be read: the values stay as they were, and the file too
+     */
+    protected boolean reload(final Path path, Class<? extends AbstractConfig> clazz, AbstractConfig instance, AbstractConfig parent) {
         Logger logger = LoggerFactory.getLogger(clazz);
 
-        if (path.toFile().exists()) {
-            if (!FileUtils.getSuggestions(path.toFile(), logger)) {
-                return;
-            }
+        if (path.toFile().exists() && !FileUtils.getSuggestions(path.toFile(), logger)) {
+            return false;
         }
 
-        try {
-            getConfig().getBackingDocument().reload();
-        } catch (Exception exception) {
-            logger.error("Could not load yaml file: {}", path.toFile(), exception);
-            return;
+        Config config = new Config(path.toFile(), InputStream.nullInputStream(), GeneralSettings.builder().build(), LoaderSettings.builder().setDetailedErrors(true).build(), DumperSettings.builder().setEndMarker(false).setStartMarker(false).setFlowStyle(FlowStyle.BLOCK).build(), UpdaterSettings.builder().setAutoSave(true).build());
+        if (config.getBackingDocument() == null) {
+            logger.error("Could not load yaml file: {}", path.toFile());
+            return false;
         }
+
+        this.config = config;
+        this.parent = parent;
 
         Arrays.stream(clazz.getDeclaredFields()).forEach(field -> {
             Key key = field.getDeclaredAnnotation(Key.class);
@@ -102,9 +105,29 @@ public class AbstractConfig {
 
         // save yaml to disk
         try {
-            getConfig().save();
+            save(path);
         } catch (Exception e) {
             logger.error("An issue occurred while loading file: {}", path.toFile(), e);
+        }
+
+        return true;
+    }
+
+    // Only when something changed, and never a half written file.
+    private void save(Path path) throws IOException {
+        String text = getConfig().getBackingDocument().dump();
+        if (Files.exists(path) && Files.readString(path).replace("\r\n", "\n").equals(text.replace("\r\n", "\n"))) {
+            return;
+        }
+
+        Path temporary = path.resolveSibling(path.getFileName() + ".tmp");
+        Files.writeString(temporary, text);
+        try {
+            Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException exception) {
+            // The YAML library keeps the file it has read open until the next garbage collection, and Windows does not replace an open file
+            Files.writeString(path, text);
+            Files.delete(temporary);
         }
     }
 

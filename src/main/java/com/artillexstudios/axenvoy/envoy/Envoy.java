@@ -26,6 +26,8 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.text.ParseException;
@@ -47,6 +49,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class Envoy {
+    private static final Logger LOGGER = LoggerFactory.getLogger(Envoy.class);
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadScheduledExecutor();
     private static final SimpleDateFormat dateFormat = new SimpleDateFormat("HH:mm:ss");
     private final ArrayList<Material> blacklistMaterials = new ArrayList<>();
@@ -71,16 +74,16 @@ public class Envoy {
     public Envoy(@NotNull File file) {
         this.file = file;
         this.name = file.getName().replace(".yml", "").replace(".yaml", "");
-        Envoys.register(this);
-
         this.active = false;
         this.config = new EnvoyConfig("envoys/" + file.getName());
-        this.config.reload();
     }
 
-    public void reload() {
-        config.reload();
-        this.center = Utils.deserializeLocation(config.RANDOM_SPAWN_CENTER).getWorld() != null ? Utils.deserializeLocation(config.RANDOM_SPAWN_CENTER) : new ArrayList<>(config.PREDEFINED_LOCATIONS).stream().map(Utils::deserializeLocation).toList().stream().findFirst().get();
+    /**
+     * @return false if the file could not be read: the envoy keeps the settings it had
+     */
+    public boolean reload() {
+        if (!config.reload()) return false;
+        this.findCenter();
 
         if (!config.SPAWN_AMOUNT.contains("-")) {
             this.minCrateAmount = this.maxCrateAmount = Integer.parseInt(config.SPAWN_AMOUNT);
@@ -95,11 +98,15 @@ public class Envoy {
         for (Map.Entry<Object, Object> crate : config.CRATES.entrySet()) {
             String key = (String) crate.getKey();
             CrateType crateType = Crates.valueOf(key);
-            if (crateType == null) return;
+            if (crateType == null) {
+                LOGGER.warn("The envoy {} names the crate {}, which does not exist!", name, key);
+                continue;
+            }
 
             cratesMap.put(crateType, ((Number) crate.getValue()).doubleValue());
         }
 
+        blacklistMaterials.clear();
         List<String> blacklist = config.RANDOM_SPAWN_BLACKLISTED_MATERIALS;
         ArrayList<Pattern> patterns = new ArrayList<>(blacklist.size());
         for (String pattern : blacklist) {
@@ -124,13 +131,13 @@ public class Envoy {
 
         randomCrates = new EnumeratedDistribution<>(list);
 
-        if (!config.EVERY.isBlank()) {
+        if (!config.EVERY.isBlank() || !config.TIMES.isEmpty()) {
             updateNext();
         }
 
         try {
             this.heightMap = HeightMap.valueOf(config.HEIGHTMAP.toUpperCase(Locale.ENGLISH));
-        } catch (EnumConstantNotPresentException exception) {
+        } catch (IllegalArgumentException exception) {
             this.heightMap = HeightMap.MOTION_BLOCKING;
         }
 
@@ -138,6 +145,20 @@ public class Envoy {
             case "ITERATIVE" -> new IterativeBlockFinder();
             default -> new HeightmapBlockFinder();
         };
+
+        return true;
+    }
+
+    /**
+     * The worlds of an envoy may load after it: without one of them it has no center and does not start.
+     */
+    public void findCenter() {
+        Location center = Utils.deserializeLocation(config.RANDOM_SPAWN_CENTER);
+        if (center.getWorld() == null && config.PREDEFINED_SPAWNS) {
+            center = config.PREDEFINED_LOCATIONS.stream().map(Utils::deserializeLocation).filter(location -> location.getWorld() != null).findFirst().orElse(center);
+        }
+
+        this.center = center.getWorld() == null ? null : center;
     }
 
     public EnvoyConfig getConfig() {
@@ -261,6 +282,7 @@ public class Envoy {
         for (String warn : config.ALERT_TIMES) {
             Calendar calendar = Calendar.getInstance();
             setCalendar(calendar, getNext(), warn);
+            if (calendar.before(Calendar.getInstance())) continue;
             calendars.add(calendar);
         }
 
@@ -384,6 +406,12 @@ public class Envoy {
                             }
                         }
                     }
+                }
+
+                if (spawnedCrates.isEmpty()) {
+                    LOGGER.warn("The envoy {} found no place for a crate!", name);
+                    active = false;
+                    return false;
                 }
 
                 if (player == null) {

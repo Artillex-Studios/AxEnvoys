@@ -30,18 +30,18 @@ public class CrateType {
     public CrateType(@NotNull File file) {
         this.name = file.getName().replace(".yml", "").replace(".yaml", "");
         this.file = file;
-        Crates.register(this);
-
         this.config = new CrateConfig("crates/" + file.getName());
-        this.config.reload();
     }
 
     public Reward randomReward() {
         return reward.sample();
     }
 
-    public void reload() {
-        config.reload();
+    /**
+     * @return false if the file could not be read: the crate keeps the settings it had
+     */
+    public boolean reload() {
+        if (!config.reload()) return false;
 
         this.fireworkType = FireworkEffect.Type.valueOf(config.FIREWORK_TYPE.toUpperCase(Locale.ENGLISH));
         this.fireworkColor = new Color(Integer.valueOf(config.FIREWORK_COLOR.substring(1, 3), 16), Integer.valueOf(config.FIREWORK_COLOR.substring(3, 5), 16), Integer.valueOf(config.FIREWORK_COLOR.substring(5, 7), 16));
@@ -73,6 +73,7 @@ public class CrateType {
         }
 
         reward = new EnumeratedDistribution<>(list1);
+        return true;
     }
 
     public void remove() {

@@ -43,8 +43,6 @@ import java.time.ZonedDateTime;
 import java.util.Calendar;
 import java.util.Iterator;
 import java.util.Locale;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 
 public final class AxEnvoyPlugin extends AxPlugin {
     public static NamespacedKey MESSAGE_KEY;
@@ -152,7 +150,8 @@ public final class AxEnvoyPlugin extends AxPlugin {
         new Metrics(this, 19146);
         new AxMetrics(this, 13).start();
 
-        Executors.newSingleThreadScheduledExecutor().scheduleAtFixedRate(() -> {
+        // On the server's own timer: a thread beside it changed the same lists, and died for good with the first error
+        Scheduler.get().runTimer(timer -> {
             MutableBoolean failedToStart = new MutableBoolean(false);
             Envoys.getTypes().forEach((string, envoy) -> {
                 if (failedToStart.booleanValue()) {
@@ -174,7 +173,7 @@ public final class AxEnvoyPlugin extends AxPlugin {
                     Calendar warn = iterator.next();
                     ZonedDateTime zonedDateTime = ZonedDateTime.ofInstant(Instant.ofEpochMilli(warn.getTimeInMillis()), ZoneId.systemDefault());
 
-                    if (zonedDateTime.getHour() == now.getHour() && zonedDateTime.getMinute() == now.getMinute() && zonedDateTime.getSecond() == now.getSecond()) {
+                    if (!zonedDateTime.isAfter(now)) {
                         iterator.remove();
                         if (!envoy.getConfig().ALERT.isBlank()) {
                             Bukkit.broadcastMessage(StringUtils.formatToString(envoy.getConfig().ALERT.replace("%time%", Utils.fancyTime(envoy.getNext().getTimeInMillis() - Calendar.getInstance().getTimeInMillis(), envoy))));
@@ -183,7 +182,7 @@ public final class AxEnvoyPlugin extends AxPlugin {
                 }
 
                 ZonedDateTime next = ZonedDateTime.ofInstant(Instant.ofEpochMilli(envoy.getNext().getTimeInMillis()), ZoneId.systemDefault());
-                if (next.getHour() == now.getHour() && next.getMinute() == now.getMinute() && next.getSecond() == now.getSecond()) {
+                if (!next.isAfter(now)) {
                     if (envoy.startAttempt()) {
                         return;
                     }
@@ -201,12 +200,12 @@ public final class AxEnvoyPlugin extends AxPlugin {
                         return;
                     }
 
-                    Scheduler.get().run(task -> {
-                        envoy.start(null);
-                    });
+                    if (!envoy.start(null)) {
+                        envoy.updateNext();
+                    }
                 }
             });
-        }, 0, 200, TimeUnit.MILLISECONDS);
+        }, 4, 4);
 
         Scheduler.get().runTimer(task -> {
             Envoys.getTypes().forEach((name, envoy) -> {

@@ -131,9 +131,11 @@ public class EnvoyConfig extends Messages {
         super(fileName);
     }
 
-    public void reload() {
-        com.artillexstudios.axapi.config.Config config = new com.artillexstudios.axapi.config.Config(FileUtils.PLUGIN_DIRECTORY.resolve(fileName).toFile());
+    @Override
+    public boolean reload() {
+        if (!this.reload(FileUtils.PLUGIN_DIRECTORY.resolve(fileName), Messages.class, this, AxEnvoyPlugin.getMessages())) return false;
 
+        com.artillexstudios.axapi.config.Config config = this.getConfig();
         if (config.getBackingDocument().isInt("random-spawn.max-distance")) {
             int maxDistance = config.getInt("random-spawn.max-distance");
 
@@ -143,7 +145,6 @@ public class EnvoyConfig extends Messages {
             config.save();
         }
 
-        this.reload(FileUtils.PLUGIN_DIRECTORY.resolve(fileName), Messages.class, this, AxEnvoyPlugin.getMessages());
-        this.reload(FileUtils.PLUGIN_DIRECTORY.resolve(fileName), EnvoyConfig.class, this, null);
+        return this.reload(FileUtils.PLUGIN_DIRECTORY.resolve(fileName), EnvoyConfig.class, this, null);
     }
 }

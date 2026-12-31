@@ -131,7 +131,7 @@ public class Messages extends AbstractConfig {
         this.fileName = fileName;
     }
 
-    public void reload() {
-        this.reload(FileUtils.PLUGIN_DIRECTORY.resolve(fileName), Messages.class, this, null);
+    public boolean reload() {
+        return this.reload(FileUtils.PLUGIN_DIRECTORY.resolve(fileName), Messages.class, this, null);
     }
 }
