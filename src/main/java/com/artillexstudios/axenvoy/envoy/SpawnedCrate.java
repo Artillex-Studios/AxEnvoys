@@ -11,6 +11,7 @@ import com.artillexstudios.axapi.scheduler.Scheduler;
 import com.artillexstudios.axenvoy.AxEnvoyPlugin;
 import com.artillexstudios.axenvoy.config.impl.Config;
 import com.artillexstudios.axenvoy.event.EnvoyCrateCollectEvent;
+import com.artillexstudios.axenvoy.event.EnvoyEndEvent;
 import com.artillexstudios.axenvoy.integrations.blocks.BlockIntegration;
 import com.artillexstudios.axenvoy.rewards.Reward;
 import com.artillexstudios.axenvoy.user.User;
@@ -33,12 +34,15 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 public class SpawnedCrate {
+    private static final Logger LOGGER = LoggerFactory.getLogger(SpawnedCrate.class);
     public static final NamespacedKey FIREWORK_KEY = new NamespacedKey(AxEnvoyPlugin.getInstance(), "axenvoy_firework");
     public static final NamespacedKey FALLING_BLOCK_KEY = new NamespacedKey(AxEnvoyPlugin.getInstance(), "axenvoy_falling_block");
     private final Envoy parent;
@@ -49,6 +53,7 @@ public class SpawnedCrate {
     private Hologram hologram;
     private int tick = 0;
     private int health;
+    private boolean claimed = false;
 
     public SpawnedCrate(@NotNull Envoy parent, @NotNull CrateType handle, @NotNull Location location) {
         this.health = handle.getConfig().REQUIRED_INTERACTION_AMOUNT;
@@ -58,6 +63,7 @@ public class SpawnedCrate {
         this.parent.getSpawnedCrates().add(this);
 
         Scheduler.get().runAt(location, task -> {
+            if (claimed) return;
             List<Entity> nearby = null;
 
             boolean chunkLoaded = location.getWorld().isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4);
@@ -97,6 +103,7 @@ public class SpawnedCrate {
     }
 
     public void land(@NotNull Location location) {
+        if (claimed) return;
         if (Config.DONT_REPLACE_BLOCKS) {
             while (!location.getBlock().getType().equals(Material.AIR) && !location.getBlock().getType().equals(Material.VOID_AIR) && !location.getBlock().getType().equals(Material.CAVE_AIR)) {
                 if (location.getY() >= location.getWorld().getMaxHeight()) break;
@@ -160,7 +167,14 @@ public class SpawnedCrate {
         if (user.canCollect(envoy, this.getHandle())) {
             health--;
             if (health == 0) {
-                claim(user.getPlayer(), envoy);
+                try {
+                    claim(user.getPlayer(), envoy);
+                } catch (RuntimeException exception) {
+                    // A reward that fails (a sound or an item that does not exist) must not leave a crate behind that nobody can collect
+                    LOGGER.error("A reward of the crate {} failed!", getHandle().getName(), exception);
+                    claimed = false;
+                    claim(null, envoy);
+                }
             }
         } else {
             Utils.sendMessage(user.getPlayer(), envoy.getConfig().PREFIX, envoy.getConfig().COOLDOWN.replace("%player%", user.getPlayer().getName()).replace("%player_name%", user.getPlayer().getName()).replace("%crate%", getHandle().getConfig().DISPLAY_NAME).replace("%cooldown%", String.valueOf((user.getCollectCooldown(envoy, getHandle()) - System.currentTimeMillis()) / 1000)));
@@ -169,9 +183,17 @@ public class SpawnedCrate {
 
 
     public void claim(@Nullable Player player, Envoy envoy, boolean remove) {
+        if (claimed) return;
+        claimed = true;
+
         if (fallingBlock != null) {
             fallingBlock.remove();
             fallingBlock = null;
+        }
+
+        if (vex != null) {
+            vex.remove();
+            vex = null;
         }
 
         Reward finalReward = null;
@@ -241,6 +263,11 @@ public class SpawnedCrate {
 
                 for (Player onlinePlayer : Bukkit.getOnlinePlayers()) {
                     Utils.sendMessage(onlinePlayer, envoy.getConfig().PREFIX, envoy.getConfig().ENDED);
+                }
+
+                // Without "remove" the caller is Envoy#stop, which calls the event itself
+                if (remove) {
+                    Bukkit.getPluginManager().callEvent(new EnvoyEndEvent(envoy));
                 }
             }
         }

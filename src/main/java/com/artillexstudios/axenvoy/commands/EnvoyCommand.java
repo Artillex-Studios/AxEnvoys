@@ -36,7 +36,7 @@ public class EnvoyCommand {
         }
 
         ItemStack item = envoy.getFlare(amount);
-        receiver.getInventory().addItem(item);
+        receiver.getInventory().addItem(item).values().forEach(left -> receiver.getWorld().dropItem(receiver.getLocation(), left));
     }
 
     @Subcommand("start")
@@ -66,7 +66,7 @@ public class EnvoyCommand {
     @CommandPermission("axenvoy.command.stopall")
     public void stopAll(CommandSender sender) {
         for (Envoy envoy : Envoys.getTypes().values()) {
-            if (!envoy.isActive()) return;
+            if (!envoy.isActive()) continue;
             envoy.stop();
         }
     }
@@ -89,7 +89,7 @@ public class EnvoyCommand {
 
         try {
             envoy.getConfig().getConfig().save();
-            envoy.getConfig().reload();
+            envoy.reload();
             Utils.sendMessage(sender, envoy.getConfig().PREFIX, envoy.getConfig().SET_CENTER);
         } catch (Exception exception) {
             exception.printStackTrace();
