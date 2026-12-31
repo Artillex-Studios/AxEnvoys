@@ -18,7 +18,7 @@ public class HeightmapBlockFinder implements BlockFinder {
         HeightMap heightMap;
         try {
             heightMap = HeightMap.valueOf(config.HEIGHTMAP.toUpperCase(Locale.ENGLISH));
-        } catch (EnumConstantNotPresentException exception) {
+        } catch (IllegalArgumentException exception) {
             heightMap = HeightMap.MOTION_BLOCKING;
         }
 

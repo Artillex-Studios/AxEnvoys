@@ -5,6 +5,7 @@ import com.artillexstudios.axenvoy.config.impl.EnvoyConfig;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -14,7 +15,7 @@ public class IterativeBlockFinder implements BlockFinder {
 
     public IterativeBlockFinder() {
         for (String passableBlock : Config.PASSABLE_BLOCKS) {
-            this.passableBlocks.add(Material.valueOf(passableBlock));
+            this.passableBlocks.add(Material.matchMaterial(passableBlock));
         }
     }
 
@@ -24,11 +25,11 @@ public class IterativeBlockFinder implements BlockFinder {
             return null;
         }
 
-        int height = location.getWorld().getMaxHeight();
+        int height = location.getWorld().getMaxHeight() - 1;
         while (height >= location.getWorld().getMinHeight()) {
             Block block = location.getWorld().getBlockAt(location.getBlockX(), height, location.getBlockZ());
             if (!this.passableBlocks.contains(block.getType())) {
-                return block;
+                return block.getRelative(BlockFace.UP);
             }
             height--;
         }
